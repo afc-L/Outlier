@@ -147,6 +147,16 @@ const ACH=[
  {id:'zil5',n:'Zillionaire',d:'Find 5 top-tier answers',ok:s=>s.zillions>=5},
  {id:'saturn',n:'Lord of the rings',d:'Reach Saturn (500 pts) in one game',ok:s=>s.best>=SATURN},
  {id:'vet',n:'Veteran',d:'Play 10 games',ok:s=>s.games>=10}];
+// Progress handed over by an older copy during an update (see updater.js). Merging is safe to repeat:
+// counters keep the higher value, achievements are combined, settings fill in only where unset.
+(function carryOver(c){
+ if(!c||typeof c!=='object')return;
+ const st=store.get('stats',{}),cs=c.stats||{};
+ for(const k in cs)if(typeof cs[k]==='number')st[k]=Math.max(+st[k]||0,cs[k]);
+ store.set('stats',st);
+ store.set('ach',[...new Set([...store.get('ach',[]),...(Array.isArray(c.ach)?c.ach:[])])]);
+ for(const k of ['skin','name','sound'])if(c[k]!=null&&store.get(k,null)==null)store.set(k,c[k]);
+})(window.OUTLIER_CARRY);
 let stats=Object.assign({games:0,best:0,zillions:0,perfect:0,quick:0,wins:0,saturns:0},store.get('stats',{}));
 let unlocked=new Set(store.get('ach',[]));
 const skinOpen=i=>{const s=SKINS[i];return !!s&&(!s.req||unlocked.has(s.req))};

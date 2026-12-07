@@ -13,12 +13,24 @@
     if(!window.showSaveFilePicker) note.textContent='Your browser will download the new file. You can then delete the old one.';
     box.hidden=false; go.focus();
   }).catch(function(){});
+  // Write this copy's progress into the new file so nothing is lost, even if the new file
+  // ends up with a different name or the browser keeps its storage separately.
+  function withProgress(html){
+    var carry={};
+    ['stats','ach','skin','name','sound'].forEach(function(k){
+      try{var v=localStorage.getItem('outlier3-'+k);if(v!=null)carry[k]=JSON.parse(v)}catch(e){}
+    });
+    var js='<script>window.OUTLIER_CARRY='+JSON.stringify(carry).replace(/</g,'\\u003c')+';</'+'script>';
+    var i=html.indexOf('<head>');
+    return i<0?html:html.slice(0,i+6)+js+html.slice(i+6);
+  }
   later.onclick=function(){box.hidden=true};
   go.onclick=function(){
     go.disabled=true; go.textContent='Downloading…';
     var name=decodeURIComponent((location.pathname.split('/').pop()||'outlier.html'));
     if(!/\.html?$/i.test(name)) name='outlier.html';
     fetch(SITE+'index.html?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(html){
+      html=withProgress(html);
       if(window.showSaveFilePicker){
         return showSaveFilePicker({suggestedName:name,types:[{description:'Outlier game',accept:{'text/html':['.html']}}]})
           .then(function(h){return h.createWritable()}).then(function(w){return w.write(html).then(function(){return w.close()})})

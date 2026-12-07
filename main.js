@@ -31,19 +31,21 @@ function placeText(p){if(p>=SATURN)return 'Orbiting Saturn!';const i=placeOf(p),
 
 /* ================= categories ================= */
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,' and ').trim().replace(/^the\s+/,'').replace(/[^a-z0-9+#]/g,'');
-const phon=k=>k.replace(/ph/g,'f').replace(/ck/g,'k').replace(/([a-z])\1+/g,'$1').replace(/y/g,'i').replace(/z/g,'s').replace(/ae/g,'e');
+const phon=k=>k.replace(/ph/g,'f').replace(/ck/g,'k').replace(/([a-z])\1+/g,'$1').replace(/y/g,'i').replace(/z/g,'s').replace(/ae/g,'e').replace(/qu/g,'kw');
+// word forms: castling/castle, bobsledding/bobsled, figure skating/figure skate, curling/curl
+const forms=k=>{const out=new Set();for(const m of [k,k.replace(/(ings|ing|ed|es|s)$/,'')]){if(m.length<3)continue;const t=m.replace(/e$/,'');out.add(t);out.add(t.replace(/([b-df-hj-np-tv-z])\1$/,'$1'))}return [...out].filter(x=>x.length>=4)};
 const cap=s=>s.split(' ').map(w=>w&&!/^(and|of|the|de|di|dei|del|do|in|a|la|le|von|van|af|da|du|y)$/.test(w)?w[0].toUpperCase()+w.slice(1):w).join(' ').replace(/^./,c=>c.toUpperCase());
 function buildCat(raw,date){
  if(!Array.isArray(raw)||raw.length<3||raw.length>7||!raw.every(x=>typeof x==='string'&&x.length<40000))return null;
- const [p,...tiers]=raw,map=new Map(),pmap=new Map(),list=[];
+ const [p,...tiers]=raw,map=new Map(),pmap=new Map(),smap=new Map(),list=[];
  tiers.forEach((s,t)=>s.split(',').forEach(item=>{
   const al=item.split('|').map(x=>x.trim()).filter(Boolean);if(!al.length)return;
   const e={d:cap(al[0]),t};let added=false;
-  for(const a of al){const k=norm(a);if(k&&!map.has(k)){map.set(k,e);added=true;const ph=phon(k);if(ph.length>=4&&!pmap.has(ph))pmap.set(ph,e)}}
+  for(const a of al){const k=norm(a);if(k&&!map.has(k)){map.set(k,e);added=true;const ph=phon(k);if(ph.length>=4&&!pmap.has(ph))pmap.set(ph,e);for(const st of forms(k)){if(!smap.has(st))smap.set(st,e);else if(smap.get(st)!==e)smap.set(st,null)}}}
   if(added)list.push(e);
  }));
  if(!list.some(e=>e.t===0))return null;
- return {p:String(p).slice(0,80),raw,map,pmap,list,date:date||null};
+ return {p:String(p).slice(0,80),raw,map,pmap,smap,list,date:date||null};
 }
 const CATS=[],seenP=new Set();
 function addCat(raw,date){const c=buildCat(raw,date);if(!c)return;const k=norm(c.p);if(seenP.has(k))return;seenP.add(k);CATS.push(c)}
@@ -63,23 +65,25 @@ function lev(a,b,max){
   if(best>max)return max+1;pp=prev;prev=cur}
  return prev[b.length];
 }
-const tol=n=>n<4?0:n<=8?1:n<=12?2:3;
+const tol=n=>n<5?0:n<=7?1:n<=11?2:3;
 // returns {e, auto:boolean} or {e:null, near:boolean}
 function match(c,text){
  const k=norm(text);if(!c||!k)return {e:null};
  for(const v of [k,k.replace(/s$/,''),k+'s',k.replace(/es$/,'')])if(c.map.has(v))return {e:c.map.get(v),auto:false};
+ // the category's own words ("pepper" for chili peppers, "horse" for horse breeds) are not answers
+ if(!c.pw)c.pw=new Set(c.p.split(/\s+/).slice(1).map(norm).filter(w=>w.length>2).flatMap(w=>[w,...forms(w)]));
+ if(c.pw.has(k)||forms(k).some(f=>c.pw.has(f)))return {e:null};
+ if(c.smap)for(const f of forms(k))if(c.smap.get(f))return {e:c.smap.get(f),auto:true};
  if(k.length>=4){const ph=phon(k);if(c.pmap.has(ph))return {e:c.pmap.get(ph),auto:true}}
- const T=tol(k.length),M=T+2;let best=null,bd=M+1;
+ const T=tol(k.length),M=T+1;let best=null,bk='',bd=M+1;
  for(const [key,e] of c.map){if(key.length<4)continue;const d=lev(k,key,M);
-  if(d<bd||(d===bd&&best&&e.t<best.t)){bd=d;best=e}}
- if(best&&bd<=T){
-  if(k.length===4){let n=0;for(const key of c.map.keys())if(key.length>=4&&lev(k,key,1)<=1)n++;if(n===1)return {e:best,auto:true}}
-  else return {e:best,auto:true}}
+  if(d<bd||(d===bd&&best&&e.t<best.t)){bd=d;best=e;bk=key}}
+ if(best&&bd<=T&&(bd<2||bk[0]===k[0]))return {e:best,auto:true};
  if(k.length>=5){
   const hits=new Set();for(const [key,e] of c.map)if(key.length-k.length<=10&&(key.startsWith(k)||(key.endsWith(k)&&k.length>=5)))hits.add(e);
   if(hits.size===1)return {e:[...hits][0],auto:true};
  }
- return {e:null,near:!!best&&bd<=M&&k.length>=4};
+ return {e:null,near:!!best&&k.length>=4&&bd<=M&&bd/k.length<=.34};
 }
 function pickCats(){
  const fresh=CATS.filter(isNew).sort(()=>Math.random()-.5).slice(0,2);
@@ -437,7 +441,11 @@ $('b-solo').addEventListener('click',newSolo);
 /* ================= online (PeerJS, host authoritative) ================= */
 const PREFIX='outlier-game-v3-';
 let peer=null,hostConn=null,players=[],hostTimer=null,nextTimer=null,countdownTimer=null;
-function peerOpts(){const q=new URLSearchParams(location.search).get('peer');if(!q)return {debug:0};const [host,port]=q.split(':');return {host,port:+port||9000,path:'/',secure:false,debug:0}}
+// Several STUN servers find a direct route between players; the TURN relay helps when networks block direct routes.
+const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},{urls:'stun:stun.cloudflare.com:3478'},
+ {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]};
+function peerOpts(){const q=new URLSearchParams(location.search).get('peer');if(!q)return {debug:0,config:ICE};const [host,port]=q.split(':');return {host,port:+port||9000,path:'/',secure:false,debug:0,config:ICE}}
+const NET_HELP='Make sure everyone has the newest Outlier and is online. If it still fails, try joining from the website (afc-l.github.io/outlier) or the same Wi-Fi: some school, work and mobile networks block game connections.';
 const online=()=>typeof Peer!=='undefined';
 function err(m){$('homeerr').textContent=m}
 function send(d){try{hostConn&&hostConn.open&&hostConn.send(d)}catch(e){}}
@@ -477,7 +485,8 @@ function createRoom(tries){
  peer.on('error',e=>{$('b-host').disabled=false;
   if(e.type==='unavailable-id'&&tries<4)return createRoom(tries+1);
   if(G&&G.mode==='host')return;
-  err('Could not create a room: '+(e.type||e.message||'network error'))});
+  err(e.type==='network'||e.type==='server-error'||e.type==='socket-error'?'Could not reach the game server. Check your internet connection and try again.':'Could not create a room ('+(e.type||e.message||'network error')+'). '+NET_HELP)});
+ peer.on('disconnected',()=>{const me=peer;setTimeout(()=>{if(me===peer&&me&&!me.destroyed&&me.disconnected)try{me.reconnect()}catch(e){}},1500)});
  peer.on('connection',conn=>{
   conn.on('data',d=>hostRecv(conn,d));
   conn.on('close',()=>{const p=players.find(x=>x.conn===conn);if(!p)return;
@@ -554,11 +563,12 @@ function joinRoom(){
  leaveOnline();$('b-join').disabled=true;
  peer=new Peer(undefined,peerOpts());
  const fail=m=>{$('b-join').disabled=false;err(m);leaveOnline();if(G&&G.mode==='guest'){G=null;myId='me';soloRacer(0);show('home')}};
- const to=setTimeout(()=>fail('No room found with that code.'),12000);
- peer.on('error',e=>{clearTimeout(to);fail(e.type==='peer-unavailable'?'No room found with that code.':'Connection problem: '+(e.type||'network error'))});
- peer.on('open',()=>{
+ let reached=false;
+ const to=setTimeout(()=>fail(reached?'Found room '+code+' but could not connect to the host. '+NET_HELP:'Could not reach the game server. Check your internet connection and try again.'),25000);
+ peer.on('error',e=>{clearTimeout(to);fail(e.type==='peer-unavailable'?'No room '+code+' found. Check the code, and make sure the host is still on the room screen and has the newest Outlier.':e.type==='network'||e.type==='server-error'||e.type==='socket-error'?'Could not reach the game server. Check your internet connection and try again.':'Connection problem ('+(e.type||'network error')+'). '+NET_HELP)});
+ peer.on('open',()=>{reached=true;$('homeerr').textContent='Connecting to room '+code+'…';
   hostConn=peer.connect(PREFIX+code,{reliable:true});
-  hostConn.on('open',()=>{clearTimeout(to);$('b-join').disabled=false;
+  hostConn.on('open',()=>{clearTimeout(to);$('b-join').disabled=false;err('');
    G={mode:'guest'};hostConn.send({t:'hello',name:myName(),skin:mySkin});
    $('lobbytitle').textContent='Room '+code;$('lobbyhost').style.display='none';$('lobbywait').style.display='';
    $('b-start').style.display='none';$('lobbymsg').textContent='';show('lobby');SFX.pop()});

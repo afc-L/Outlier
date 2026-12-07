@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/*LAUNCHER*/</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outlier</title>
 <meta name="claude:search" content="Outlier is a trivia game where you name things in a category and rarer valid answers score more points. Each of 7 rounds fuels a rocket climbing from the launch pad toward Saturn, 500 points away. Spelling slips are autocorrected, and new prompts arrive daily. Similar to rare-answer party trivia games.">
@@ -180,14 +181,12 @@ th{font-size:13px;color:var(--mute)}td.n,th.n{text-align:right;white-space:nowra
 .mission{height:10px;border-radius:99px;background:var(--field);border:1px solid var(--line);overflow:hidden;margin:6px 0 2px}
 .mission i{display:block;height:100%;background:linear-gradient(90deg,#3d97e0,#8a54e8,#e8c98a)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.upd{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(4,8,30,.6);backdrop-filter:blur(4px)}
-.upd[hidden]{display:none}
-.upd>div{width:min(440px,100%);background:var(--card,#f3f4f8);color:var(--ink,#141826);border-radius:24px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
-.upd h3{margin:0 0 6px;font:800 22px Unbounded,sans-serif}
-.upd p{margin:0 0 6px}.upd small{display:block;opacity:.75;margin-top:10px;font-size:13px}
+#launch{position:fixed;inset:0;z-index:99;display:none;place-items:center;background:#0b1240;color:#fff;font:800 18px "Nunito Sans",sans-serif;text-align:center}
+html.launching #launch{display:grid}
 </style>
 </head>
 <body>
+<div id="launch" aria-live="polite">🚀 Loading the newest Outlier…</div>
 <canvas class="layer" id="sky" aria-hidden="true"></canvas>
 <canvas class="layer" id="fx" aria-hidden="true"></canvas>
 <div id="floaters" aria-hidden="true"></div>
@@ -282,13 +281,6 @@ th{font-size:13px;color:var(--mute)}td.n,th.n{text-align:right;white-space:nowra
  </main>
 </div>
 
-<div class="upd" id="upd" hidden role="dialog" aria-modal="true" aria-labelledby="updh"><div>
- <h3 id="updh">🚀 Update available</h3>
- <p id="updmsg">A newer Outlier is out with new prompts.</p>
- <div class="btns"><button class="go" id="upd-go">Update game</button><button id="upd-later">Later</button></div>
- <small id="updnote">In the save window, pick your current Outlier file to replace it.</small>
-</div></div>
-<script>/*UPDATER*/</script>
 <script>/*PEERJS*/</script>
 <script>/*DATA*/</script>
 <script>/*DAILYINLINE*/</script>

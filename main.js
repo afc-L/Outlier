@@ -48,7 +48,11 @@ function buildCat(raw,date){
  return {p:String(p).slice(0,80),raw,map,pmap,smap,list,date:date||null};
 }
 const CATS=[],seenP=new Set();
-function addCat(raw,date){const c=buildCat(raw,date);if(!c)return;const k=norm(c.p);if(seenP.has(k))return;seenP.add(k);CATS.push(c)}
+// extra.js adds answers to existing categories, keyed by prompt: {"Name a fruit": [tier0, ..., tier5]}
+const EXTRA={};for(const [k,v] of Object.entries(window.OUTLIER_EXTRA||{}))if(Array.isArray(v))(EXTRA[norm(k)]=EXTRA[norm(k)]||[]).push(v);
+function withExtra(raw){if(!Array.isArray(raw)||typeof raw[0]!=='string')return raw;const xs=EXTRA[norm(raw[0])];if(!xs)return raw;
+ return [raw[0],...raw.slice(1).map((t,i)=>[t,...xs.map(x=>typeof x[i]==='string'?x[i]:'')].filter(Boolean).join(','))]}
+function addCat(raw,date){const c=buildCat(withExtra(raw),date);if(!c)return;const k=norm(c.p);if(seenP.has(k))return;seenP.add(k);CATS.push(c)}
 RAW.forEach(r=>addCat(r));
 const DAILY=(Array.isArray(window.OUTLIER_DAILY)?window.OUTLIER_DAILY:[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Array.isArray(x.cats)).sort((a,b)=>a.date<b.date?-1:1);
 DAILY.forEach(day=>day.cats.forEach(r=>addCat(r,day.date)));
@@ -155,11 +159,14 @@ const ACH=[
 // counters keep the higher value, achievements are combined, settings fill in only where unset.
 (function carryOver(c){
  if(!c||typeof c!=='object')return;
- const st=store.get('stats',{}),cs=c.stats||{};
- for(const k in cs)if(typeof cs[k]==='number')st[k]=Math.max(+st[k]||0,cs[k]);
+ const st=store.get('stats',{}),cs=c.stats&&typeof c.stats==='object'?c.stats:{};
+ for(const k of ['games','best','zillions','perfect','quick','wins','saturns'])if(Number.isFinite(cs[k])&&cs[k]>=0)st[k]=Math.max(+st[k]||0,Math.floor(cs[k]));
  store.set('stats',st);
- store.set('ach',[...new Set([...store.get('ach',[]),...(Array.isArray(c.ach)?c.ach:[])])]);
- for(const k of ['skin','name','sound'])if(c[k]!=null&&store.get(k,null)==null)store.set(k,c[k]);
+ const ids=new Set(ACH.map(a=>a.id));
+ store.set('ach',[...new Set([...store.get('ach',[]),...(Array.isArray(c.ach)?c.ach.filter(x=>ids.has(x)):[])])]);
+ if(Number.isInteger(c.skin)&&store.get('skin',null)==null)store.set('skin',c.skin);
+ if(typeof c.name==='string'&&store.get('name',null)==null)store.set('name',c.name.slice(0,16));
+ if(typeof c.sound==='boolean'&&store.get('sound',null)==null)store.set('sound',c.sound);
 })(window.OUTLIER_CARRY);
 let stats=Object.assign({games:0,best:0,zillions:0,perfect:0,quick:0,wins:0,saturns:0},store.get('stats',{}));
 let unlocked=new Set(store.get('ach',[]));

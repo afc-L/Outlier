@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 const ctx = { window: {} };
 vm.createContext(ctx);
-vm.runInContext(['data.js', 'data2.js', 'data3.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n') + '\nthis.RAW = RAW;', ctx, { filename: 'base-data' });
+vm.runInContext(['data.js', 'data2.js', 'data3.js', 'extra.js', 'extra2.js', 'extra3.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n') + '\nthis.RAW = RAW;', ctx, { filename: 'base-data' });
 try { vm.runInContext(fs.readFileSync(path.join(root, 'daily.js'), 'utf8'), ctx, { filename: 'daily.js' }); }
 catch (e) { console.error('daily.js does not run: ' + e.message); process.exit(1); }
 const daily = ctx.window.OUTLIER_DAILY || [];
@@ -37,6 +37,14 @@ for (const { c, src } of all) {
   if (!tiers[0].trim()) errors.push(`${where}: tier 0 (most common answers) is empty`);
   if (src !== 'base' && n < 40) errors.push(`${where}: only ${n} answers; daily categories need at least 40`);
 }
+const extra = ctx.window.OUTLIER_EXTRA || {}, prompts = new Set(all.map(({ c }) => norm(c[0])));
+let extraN = 0;
+for (const [k, v] of Object.entries(extra)) {
+  if (!prompts.has(norm(k))) errors.push(`extra: no category with prompt ${JSON.stringify(k)}`);
+  if (!Array.isArray(v) || v.length > 6 || !v.every(x => typeof x === 'string')) errors.push(`extra ${JSON.stringify(k)}: must be up to 6 tier strings`);
+  else v.forEach(t => t.split(',').forEach(i => { if (i.trim()) extraN++; if (/^\s*\|/.test(i) || /\|\s*$/.test(i)) errors.push(`extra ${k}: empty alias in "${i}"`) }));
+}
+console.log(`${extraN} extra answers for ${Object.keys(extra).length} categories`);
 console.log(`${all.length} categories (${ctx.RAW.length} base + ${all.length - ctx.RAW.length} daily across ${daily.length} days)`);
 if (errors.length) { console.error('PROBLEMS:\n- ' + errors.join('\n- ')); process.exit(1); }
 console.log('OK');

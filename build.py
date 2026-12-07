@@ -8,17 +8,16 @@ s = (d / 'src.html').read_text()
 pj = (d / 'vendor' / 'peerjs.min.js').read_text().replace('//# sourceMappingURL=peerjs.min.js.map', '')
 parts = {
     '/*PEERJS*/': pj,
-    '/*DATA*/': '\n'.join((d / f).read_text() for f in ('data.js', 'data2.js', 'data3.js')),
+    '/*DATA*/': '\n'.join((d / f).read_text() for f in ('data.js', 'data2.js', 'data3.js', 'extra.js', 'extra2.js', 'extra3.js')),
     '/*DAILYINLINE*/': (d / 'daily.js').read_text(),
     '/*MAIN*/': (d / 'main.js').read_text(),
-    '/*UPDATER*/': (d / 'updater.js').read_text(),
+    '/*LAUNCHER*/': (d / 'launcher.js').read_text(),
 }
 for k, v in parts.items():
     assert '</script' not in v.lower(), k
     assert k in s, k
     s = s.replace(k, v)
 build = hashlib.sha256(s.encode()).hexdigest()[:12]
-s = s.replace('/*BUILDID*/', build)
 (d / 'index.html').write_text(s)
 daily = (d / 'daily.js').read_text()
 dates = re.findall(r'date:\s*"(\d{4}-\d{2}-\d{2})"', daily)

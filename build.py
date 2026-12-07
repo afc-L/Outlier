@@ -2,7 +2,7 @@
 Run: python3 build.py
 daily.js is inlined as a snapshot AND loaded live via <script src="daily.js">,
 so the hosted site picks up new daily prompts without rebuilding."""
-import pathlib
+import pathlib, hashlib, json, re
 d = pathlib.Path(__file__).parent
 s = (d / 'src.html').read_text()
 pj = (d / 'vendor' / 'peerjs.min.js').read_text().replace('//# sourceMappingURL=peerjs.min.js.map', '')
@@ -11,10 +11,21 @@ parts = {
     '/*DATA*/': '\n'.join((d / f).read_text() for f in ('data.js', 'data2.js', 'data3.js')),
     '/*DAILYINLINE*/': (d / 'daily.js').read_text(),
     '/*MAIN*/': (d / 'main.js').read_text(),
+    '/*UPDATER*/': (d / 'updater.js').read_text(),
 }
 for k, v in parts.items():
     assert '</script' not in v.lower(), k
     assert k in s, k
     s = s.replace(k, v)
+build = hashlib.sha256(s.encode()).hexdigest()[:12]
+s = s.replace('/*BUILDID*/', build)
 (d / 'index.html').write_text(s)
-print('index.html', len(s), 'bytes')
+daily = (d / 'daily.js').read_text()
+dates = re.findall(r'date:\s*"(\d{4}-\d{2}-\d{2})"', daily)
+latest = max(dates) if dates else ''
+added = 0
+if latest:
+    chunk = daily[daily.index('"' + latest + '"'):]
+    added = len(re.findall(r'\["Name ', chunk))
+(d / 'version.json').write_text(json.dumps({'build': build, 'date': latest, 'added': added}) + '\n')
+print('index.html', len(s), 'bytes, build', build)

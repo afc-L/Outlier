@@ -8,4 +8,4 @@ your rocket gets. 7 rounds, solo or online with friends (most points wins).
 - Check prompts: `node tools/validate.js`.
 - New prompts are added to `daily.js` every day. See `AUTOMATION.md`.
 
-PeerJS (MIT) is bundled in `vendor/`.
+PeerJS (MIT) and a small nostr-tools build (Unlicense) are bundled in `vendor/`. Online play connects players directly when the network allows, and otherwise relays messages through public Nostr relays over secure websockets, which school and work networks usually allow.

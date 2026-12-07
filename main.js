@@ -459,10 +459,48 @@ function send(d){try{hostConn&&hostConn.open&&hostConn.send(d)}catch(e){}}
 function bcast(d){for(const p of players)if(p.conn&&p.conn.open)try{p.conn.send(d)}catch(e){}}
 function renderPlayers(list){$('plist').innerHTML=list.map(p=>`<li class="${p.id===myId?'you':''}" style="border-color:${safeCol(p.color)}">${rocketSVG(SKINS[p.skin])}${esc(p.name)}${p.id===myId?' (you)':''}${p.on===false?' · left':''}</li>`).join('');
  if(!G||!G.started)setRacers(list.filter(p=>p.on!==false).map(p=>({...p,km:0})))}
+/* ---- relay fallback: school and work networks often block direct (WebRTC) connections.
+   Messages then travel through public Nostr relays over secure websockets (port 443, like any website). ---- */
+const RELAYS=['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net','wss://relay.nostr.band','wss://nostr.mom','wss://relay.snort.social'];
+const RKIND=21777;
+function relayUrls(){const q=new URLSearchParams(location.search).get('relay');return q?q.split(','):RELAYS}
+const canRelay=()=>!!(window.NostrLite&&window.WebSocket);
+let hub=null,pingTimer=null,roomGen=0;
+function makeHub(room,me,onMsg){
+ const NL=window.NostrLite,sk=NL.generateSecretKey(),pk=NL.getPublicKey(sk),seen=new Set(),socks=[],tag='outlier3-'+room,waiters=[];
+ const h={me,open:false,closed:false,
+  whenOpen(f){h.open?f():waiters.push(f)},
+  send(to,d){if(h.closed)return;let ev;try{ev=NL.finalizeEvent({kind:RKIND,created_at:Math.floor(Date.now()/1000),tags:[['t',tag]],content:JSON.stringify({f:me,to,d})},sk)}catch(e){return}
+   const m=JSON.stringify(['EVENT',ev]);for(const so of socks)if(so.readyState===1)try{so.send(m)}catch(e){}},
+  close(){h.closed=true;for(const so of socks)try{so.close()}catch(e){}socks.length=0}};
+ for(const url of relayUrls()){let so;try{so=new WebSocket(url)}catch(e){continue}socks.push(so);
+  so.onopen=()=>{if(h.closed)return so.close();so.send(JSON.stringify(['REQ','o',{kinds:[RKIND],'#t':[tag],since:Math.floor(Date.now()/1000)-30}]));
+   if(!h.open){h.open=true;waiters.splice(0).forEach(f=>f())}};
+  so.onmessage=e=>{if(h.closed)return;let m;try{m=JSON.parse(e.data)}catch(x){return}
+   if(!Array.isArray(m)||m[0]!=='EVENT'||!m[2]||typeof m[2]!=='object')return;const ev=m[2];
+   if(ev.kind!==RKIND||ev.pubkey===pk||seen.has(ev.id))return;seen.add(ev.id);
+   let c;try{c=JSON.parse(ev.content)}catch(x){return}
+   if(!c||typeof c!=='object'||(c.to!==me&&c.to!=='*'))return;onMsg(String(c.f),c.d,ev.pubkey)};
+  so.onerror=()=>{}}
+ return h;
+}
+// A relay connection that looks like a PeerJS DataConnection, so host and guest code work with either.
+function relayConn(h,peerId,pk){const L={};const c={peer:peerId,pk,open:true,relay:true,last:Date.now(),
+ on(ev,f){(L[ev]=L[ev]||[]).push(f);return c},
+ send(d){if(c.open)h.send(peerId,d)},
+ fire(ev,x){for(const f of L[ev]||[])try{f(x)}catch(e){}},
+ drop(){if(!c.open)return;c.open=false;c.fire('close')},
+ close(){if(!c.open)return;h.send(peerId,{t:'bye'});c.drop()}};return c}
+function relayIn(c,d){c.last=Date.now();if(!d||typeof d!=='object')return;if(d.t==='ping')return;if(d.t==='bye')return c.drop();c.fire('data',d)}
+function startPings(){clearInterval(pingTimer);pingTimer=setInterval(()=>{
+ const conns=G&&G.mode==='host'?players.map(p=>p.conn):[hostConn];
+ for(const c of conns)if(c&&c.relay&&c.open){c.send({t:'ping'});if(Date.now()-c.last>20000)c.drop()}},4000)}
 function leaveOnline(){
  clearTimeout(hostTimer);clearTimeout(nextTimer);clearInterval(countdownTimer);
  try{hostConn&&hostConn.close()}catch(e){}try{peer&&peer.destroy()}catch(e){}
- peer=null;hostConn=null;players=[];
+ for(const p of players)if(p.conn&&p.conn.relay)try{p.conn.close()}catch(e){}
+ clearInterval(pingTimer);try{hub&&hub.close()}catch(e){}
+ peer=null;hostConn=null;hub=null;players=[];
 }
 $('b-leave').addEventListener('click',()=>{leaveOnline();G=null;myId='me';soloRacer(0);show('home')});
 const pubList=()=>players.map(p=>({id:p.id,name:p.name,color:p.color,skin:p.skin,on:p.on}));
@@ -481,24 +519,39 @@ $('b-host').addEventListener('click',()=>{err('');if(!online())return err('Onlin
 document.querySelectorAll('#timeseg button').forEach(b=>b.addEventListener('click',()=>{roundMs=+b.dataset.ms;document.querySelectorAll('#timeseg button').forEach(x=>x.classList.toggle('on',x===b));SFX.pop();bcast({t:'cfg',ms:roundMs})}));
 function createRoom(tries){
  const code=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random()*23)]).join('');
- leaveOnline();$('b-host').disabled=true;
- peer=new Peer(PREFIX+code,peerOpts());
- peer.on('open',()=>{$('b-host').disabled=false;myId='host';
+ leaveOnline();$('b-host').disabled=true;err('');
+ const ready=()=>{if(G&&G.mode==='host'&&G.code===code)return;$('b-host').disabled=false;err('');myId='host';
   players=[{id:'host',name:myName(),color:COLORS[0],skin:mySkin,total:0,on:true,streak:0,hist:[]}];
   G={mode:'host',code,started:false};
   $('roomcode').textContent=code;$('lobbytitle').textContent='Room ready';
   $('lobbyhost').style.display='';$('lobbywait').style.display='none';$('b-start').style.display='';
-  hostLobby();show('lobby');SFX.pop()});
- peer.on('error',e=>{$('b-host').disabled=false;
-  if(e.type==='unavailable-id'&&tries<4)return createRoom(tries+1);
-  if(G&&G.mode==='host')return;
-  err(e.type==='network'||e.type==='server-error'||e.type==='socket-error'?'Could not reach the game server. Check your internet connection and try again.':'Could not create a room ('+(e.type||e.message||'network error')+'). '+NET_HELP)});
- peer.on('disconnected',()=>{const me=peer;setTimeout(()=>{if(me===peer&&me&&!me.destroyed&&me.disconnected)try{me.reconnect()}catch(e){}},1500)});
- peer.on('connection',conn=>{
-  conn.on('data',d=>hostRecv(conn,d));
-  conn.on('close',()=>{const p=players.find(x=>x.conn===conn);if(!p)return;
-   if(G.started){p.on=false;checkAllIn()}else players=players.filter(x=>x!==p);hostLobby()});
- });
+  hostLobby();show('lobby');SFX.pop();startPings()};
+ // direct connections (PeerJS)
+ if(online()){
+  peer=new Peer(PREFIX+code,peerOpts());
+  peer.on('open',ready);
+  peer.on('error',e=>{if(e.type==='unavailable-id'&&tries<4&&!(G&&G.mode==='host'))return createRoom(tries+1)});
+  peer.on('disconnected',()=>{const me=peer;setTimeout(()=>{if(me===peer&&me&&!me.destroyed&&me.disconnected)try{me.reconnect()}catch(e){}},1500)});
+  peer.on('connection',hostConn_);
+ }
+ // relay connections
+ if(canRelay()){
+  const rc=new Map();
+  hub=makeHub(code,'host',(f,d,pk)=>{
+   let c=rc.get(f);
+   if(!c){if(!d||typeof d!=='object')return;
+    if(d.t==='knock'){hub.send(f,{t:'here'});return}
+    if(d.t!=='hello')return;
+    c=relayConn(hub,f,pk);rc.set(f,c);hostConn_(c)}
+   if(c.pk!==pk)return;relayIn(c,d)});
+  hub.whenOpen(ready);
+ }
+ const gen=++roomGen;setTimeout(()=>{if(gen===roomGen&&!(G&&G.mode==='host'&&G.code===code)&&$('b-host').disabled){$('b-host').disabled=false;err('Could not reach the game servers. Check your internet connection and try again.')}},15000);
+}
+function hostConn_(conn){
+ conn.on('data',d=>hostRecv(conn,d));
+ conn.on('close',()=>{const p=players.find(x=>x.conn===conn);if(!p||!G)return;
+  if(G.started){p.on=false;checkAllIn()}else players=players.filter(x=>x!==p);hostLobby()});
 }
 function hostLobby(){
  const list=pubList();renderPlayers(list);bcast({t:'lobby',players:list,ms:roundMs});
@@ -566,22 +619,34 @@ $('joincode').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom()});
 function joinRoom(){
  err('');const code=$('joincode').value.trim().toUpperCase();
  if(!/^[A-Z]{4}$/.test(code))return err('Room codes are 4 letters.');
- if(!online())return err('Online play needs an internet connection.');
- leaveOnline();$('b-join').disabled=true;
- peer=new Peer(undefined,peerOpts());
- const fail=m=>{$('b-join').disabled=false;err(m);leaveOnline();if(G&&G.mode==='guest'){G=null;myId='me';soloRacer(0);show('home')}};
- let reached=false;
- const to=setTimeout(()=>fail(reached?'Found room '+code+' but could not connect to the host. '+NET_HELP:'Could not reach the game server. Check your internet connection and try again.'),25000);
- peer.on('error',e=>{clearTimeout(to);fail(e.type==='peer-unavailable'?'No room '+code+' found. Check the code, and make sure the host is still on the room screen and has the newest Outlier.':e.type==='network'||e.type==='server-error'||e.type==='socket-error'?'Could not reach the game server. Check your internet connection and try again.':'Connection problem ('+(e.type||'network error')+'). '+NET_HELP)});
- peer.on('open',()=>{reached=true;$('homeerr').textContent='Connecting to room '+code+'…';
-  hostConn=peer.connect(PREFIX+code,{reliable:true});
-  hostConn.on('open',()=>{clearTimeout(to);$('b-join').disabled=false;err('');
-   G={mode:'guest'};hostConn.send({t:'hello',name:myName(),skin:mySkin});
-   $('lobbytitle').textContent='Room '+code;$('lobbyhost').style.display='none';$('lobbywait').style.display='';
-   $('b-start').style.display='none';$('lobbymsg').textContent='';show('lobby');SFX.pop()});
-  hostConn.on('data',guestRecv);
-  hostConn.on('close',()=>{if(G&&G.mode==='guest'&&!G.done)fail('The host left the game.')});
- });
+ if(!online()&&!canRelay())return err('Online play needs an internet connection.');
+ leaveOnline();$('b-join').disabled=true;$('homeerr').textContent='Connecting to room '+code+'…';
+ let done=false,relayStarted=false;const timers=[];
+ const fail=m=>{if(done)return;done=true;timers.forEach(clearTimeout);$('b-join').disabled=false;err(m);leaveOnline();if(G&&G.mode==='guest'){G=null;myId='me';soloRacer(0);show('home')}};
+ const connected=(conn,via)=>{if(done){try{conn.close()}catch(e){}return}done=true;timers.forEach(clearTimeout);
+  // keep only the path that worked
+  if(via==='relay'){try{peer&&peer.destroy()}catch(e){}peer=null}else{try{hub&&hub.close()}catch(e){}hub=null}
+  hostConn=conn;$('b-join').disabled=false;err('');
+  G={mode:'guest',via};conn.send({t:'hello',name:myName(),skin:mySkin});
+  $('lobbytitle').textContent='Room '+code;$('lobbyhost').style.display='none';$('lobbywait').style.display='';
+  $('b-start').style.display='none';$('lobbymsg').textContent='';show('lobby');SFX.pop();startPings();
+  conn.on('data',guestRecv);
+  conn.on('close',()=>{if(G&&G.mode==='guest'&&!G.done){G.done=true;err('The host left the game.');leaveOnline();G=null;myId='me';soloRacer(0);show('home')}})};
+ const tryRelay=()=>{if(relayStarted||done||!canRelay())return;relayStarted=true;
+  const gid='g'+Math.random().toString(36).slice(2,10);let hostPk=null,knocks=0;
+  hub=makeHub(code,gid,(f,d,pk)=>{if(f!=='host'||done&&!(hostConn&&hostConn.relay))return;
+   if(!hostPk){if(!d||d.t!=='here')return;hostPk=pk;connected(relayConn(hub,'host',pk),'relay');return}
+   if(pk===hostPk&&hostConn&&hostConn.relay)relayIn(hostConn,d)});
+  hub.whenOpen(()=>{const knock=()=>{if(done||hostPk)return;hub.send('host',{t:'knock'});if(++knocks<8)timers.push(setTimeout(knock,1500))};knock()});
+  timers.push(setTimeout(()=>fail('No room '+code+' found. Check the code, and make sure the host is still on the room screen and has the newest Outlier.'),20000))};
+ // direct connection first; the relay takes over if it fails or is slow (blocked networks)
+ if(online()){
+  peer=new Peer(undefined,peerOpts());
+  peer.on('error',()=>tryRelay());
+  peer.on('open',()=>{const pc=peer.connect(PREFIX+code,{reliable:true});pc.on('open',()=>connected(pc,'direct'));pc.on('error',()=>tryRelay())});
+  timers.push(setTimeout(tryRelay,5000));
+ }else tryRelay();
+ if(!canRelay())timers.push(setTimeout(()=>fail('Could not connect to room '+code+'. '+NET_HELP),25000));
 }
 function guestRecv(d){
  if(!d||typeof d!=='object'||!G)return;
@@ -639,5 +704,5 @@ $('b-copy').addEventListener('click',async()=>{try{await navigator.clipboard.wri
 
 /* ================= init ================= */
 renderHome();setMyAlt(0);soloRacer(0);
-window.__outlier={match,CATS,norm,setMyAlt,wOf,distOf};
+window.__outlier={get via(){return G&&G.via},leave:()=>leaveOnline(),match,CATS,norm,setMyAlt,wOf,distOf};
 }

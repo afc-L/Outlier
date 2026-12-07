@@ -8,7 +8,7 @@ s = (d / 'src.html').read_text()
 pj = (d / 'vendor' / 'peerjs.min.js').read_text().replace('//# sourceMappingURL=peerjs.min.js.map', '')
 parts = {
     '/*PEERJS*/': pj,
-    '/*DATA*/': '\n'.join((d / f).read_text() for f in ('data.js', 'data2.js', 'data3.js', 'extra.js', 'extra2.js', 'extra3.js')),
+    '/*DATA*/': '\n'.join((d / f).read_text() for f in ('data.js', 'data2.js', 'data3.js', 'data4.js', 'data5.js', 'data6.js', 'data7.js', 'extra.js', 'extra2.js', 'extra3.js')),
     '/*DAILYINLINE*/': (d / 'daily.js').read_text(),
     '/*MAIN*/': (d / 'main.js').read_text(),
     '/*LAUNCHER*/': (d / 'launcher.js').read_text(),

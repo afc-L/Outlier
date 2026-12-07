@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 const ctx = { window: {} };
 vm.createContext(ctx);
-vm.runInContext(['data.js', 'data2.js', 'data3.js', 'data4.js', 'data5.js', 'data6.js', 'data7.js', 'extra.js', 'extra2.js', 'extra3.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n') + '\nthis.RAW = RAW;', ctx, { filename: 'base-data' });
+vm.runInContext(['data.js', 'data2.js', 'data3.js', 'data4.js', 'data5.js', 'data6.js', 'data7.js', 'extra.js', 'extra2.js', 'extra3.js', 'extra4.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n') + '\nthis.RAW = RAW;', ctx, { filename: 'base-data' });
 try { vm.runInContext(fs.readFileSync(path.join(root, 'daily.js'), 'utf8'), ctx, { filename: 'daily.js' }); }
 catch (e) { console.error('daily.js does not run: ' + e.message); process.exit(1); }
 const daily = ctx.window.OUTLIER_DAILY || [];

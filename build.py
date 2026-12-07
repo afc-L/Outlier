@@ -1,0 +1,20 @@
+"""Builds index.html (the playable game) from the source files.
+Run: python3 build.py
+daily.js is inlined as a snapshot AND loaded live via <script src="daily.js">,
+so the hosted site picks up new daily prompts without rebuilding."""
+import pathlib
+d = pathlib.Path(__file__).parent
+s = (d / 'src.html').read_text()
+pj = (d / 'vendor' / 'peerjs.min.js').read_text().replace('//# sourceMappingURL=peerjs.min.js.map', '')
+parts = {
+    '/*PEERJS*/': pj,
+    '/*DATA*/': '\n'.join((d / f).read_text() for f in ('data.js', 'data2.js', 'data3.js')),
+    '/*DAILYINLINE*/': (d / 'daily.js').read_text(),
+    '/*MAIN*/': (d / 'main.js').read_text(),
+}
+for k, v in parts.items():
+    assert '</script' not in v.lower(), k
+    assert k in s, k
+    s = s.replace(k, v)
+(d / 'index.html').write_text(s)
+print('index.html', len(s), 'bytes')

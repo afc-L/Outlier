@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outlier</title>
+<meta name="claude:search" content="Outlier is a trivia game where you name things in a category and rarer valid answers score more points. Each of 7 rounds fuels a rocket climbing from the launch pad toward Saturn, 500 points away. Spelling slips are autocorrected, and new prompts arrive daily. Similar to rare-answer party trivia games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800;900&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800;6..12,900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud, playful, cosmic arcade: every answer is a rocket burn.
+   IDEA: a launch broadcast; you climb from treetops past planes, aurora and satellites into deep space.
+   PICTURE: a living sky that scrolls as you rise, a race altimeter with every player's rocket.
+   COLOUR and TYPE: daylight blue to black space, hot coral/orange thrust, tier colours from green to magenta; Unbounded + Nunito Sans.
+   LAYOUT: altimeter left, glass game card right; on phones the altimeter becomes a horizontal track above the card. */
+:root{color-scheme:light dark;
+ --card:light-dark(rgba(255,255,255,.93),rgba(16,20,44,.9));--ink:light-dark(#14182b,#eef1ff);--mute:light-dark(#5b6280,#a3abd0);
+ --line:light-dark(#e3e7f3,#2b3360);--field:light-dark(#f2f4fb,#0c1028);
+ --hot:#ff4f7b;--hot2:#ff8a3d;--ok:#2fbf71;--bad:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip;background:#4fb0ff}
+canvas.layer{position:fixed;inset:0;pointer-events:none}
+#sky{z-index:0}#fx{z-index:50}
+.wrap{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:16px max(4vw,14px) 60px;display:grid;grid-template-columns:176px minmax(0,1fr);gap:22px;align-items:start;align-content:start;min-height:100vh}
+.wrap.shake{animation:shake .5s}
+@keyframes shake{20%{transform:translate(-7px,3px)}40%{transform:translate(6px,-4px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
+header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{font:900 32px/1 Unbounded,sans-serif;color:#fff;letter-spacing:-.5px;display:flex;align-items:center;gap:10px;text-shadow:0 3px 0 rgba(0,0,0,.15),0 0 30px rgba(255,255,255,.35)}
+.logo svg{width:36px;height:36px;animation:orbit 6s linear infinite}
+@keyframes orbit{to{transform:rotate(360deg)}}
+.hdr{display:flex;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;background:rgba(8,14,50,.35);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px;backdrop-filter:blur(6px)}
+.iconbtn{min-height:40px;padding:0 14px;background:rgba(8,14,50,.35);color:#fff;border:1px solid rgba(255,255,255,.4)}
+/* altimeter */
+.alti{position:sticky;top:16px;height:min(78vh,640px);border-radius:24px;background:linear-gradient(180deg,rgba(8,14,50,.38),rgba(8,14,50,.22));backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.35);overflow:hidden;box-shadow:inset 0 0 40px rgba(255,255,255,.08)}
+.alti .scale{position:absolute;inset:44px 10px 84px 10px}
+.mark{position:absolute;left:0;right:0;border-top:1px dashed rgba(255,255,255,.5);font-size:12px;color:#fff;padding-left:2px;line-height:1.2;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.mark b{display:block;font:700 12px Unbounded,sans-serif}
+.racer{position:absolute;width:34px;height:52px;transform:translateY(50%);transition:bottom 1.6s cubic-bezier(.25,.9,.3,1),left 1.6s cubic-bezier(.25,.9,.3,1)}
+.racer svg{width:100%;height:100%;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
+.racer b{position:absolute;left:50%;top:-18px;transform:translateX(-50%);font:800 11px/16px "Nunito Sans";color:#fff;padding:0 6px;border-radius:8px;white-space:nowrap}
+.racer.me svg{filter:drop-shadow(0 0 8px rgba(255,255,255,.8))}
+.flame{transform-origin:21px 45px;animation:flick .09s infinite alternate}
+@keyframes flick{to{transform:scale(.85,1.25)}}
+.racer.boost .flame{animation:boost .07s infinite alternate}
+@keyframes boost{from{transform:scale(1.3,2.2)}to{transform:scale(1,2.8)}}
+.alti .km{position:absolute;left:0;right:0;bottom:12px;text-align:center;font:900 24px Unbounded,sans-serif;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.35)}
+.alti .km small{display:block;font:700 12px "Nunito Sans";opacity:.92}
+/* card */
+.card{background:var(--card);border-radius:28px;padding:clamp(20px,3.5vw,38px);box-shadow:0 24px 70px rgba(5,10,40,.35),0 0 0 1px rgba(255,255,255,.25) inset;backdrop-filter:blur(14px);position:relative}
+.screen{display:none}.screen.on{display:block;animation:pop .4s cubic-bezier(.2,1.3,.4,1)}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+h1,h2,h3{font-family:Unbounded,sans-serif;line-height:1.08;margin:0 0 12px;text-wrap:balance}
+h1{font-size:clamp(32px,5.4vw,52px);font-weight:900}h2{font-size:clamp(24px,3.8vw,36px)}h3{font-size:17px}
+.grad{background:linear-gradient(90deg,var(--hot),var(--hot2),#ffb800);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{margin:0 0 14px}.mute{color:var(--mute)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+button{font:800 16px "Nunito Sans",sans-serif;min-height:48px;padding:0 22px;border-radius:999px;cursor:pointer;background:var(--field);color:var(--ink);border:2px solid var(--line);transition:transform .12s,box-shadow .2s}
+button:hover{transform:translateY(-2px)}button:active{transform:translateY(1px) scale(.98)}
+button.go{background:linear-gradient(90deg,var(--hot),var(--hot2),var(--hot));background-size:200% 100%;color:#fff;border-color:transparent;box-shadow:0 8px 22px rgba(255,79,123,.4);animation:sheen 3s linear infinite}
+@keyframes sheen{to{background-position:200% 0}}
+button:disabled{opacity:.45;cursor:default;transform:none;animation:none}
+button:focus-visible,input:focus-visible{outline:3px solid #5aa9ff;outline-offset:2px}
+input{font:700 18px "Nunito Sans",sans-serif;min-height:54px;padding:0 18px;border-radius:16px;border:2px solid var(--line);background:var(--field);color:var(--ink);width:100%}
+input.shakex{animation:shakex .35s;border-color:var(--bad)}
+@keyframes shakex{25%{transform:translateX(-8px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
+label{font-weight:800;font-size:14px;display:block;margin:0 0 6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.stat{background:var(--field);border:2px solid var(--line);border-radius:18px;padding:10px 14px}
+.stat b{display:block;font:800 clamp(18px,3vw,24px) Unbounded,sans-serif}
+.stat span{font-size:13px;color:var(--mute);font-weight:700}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:18px 0}
+.mode{border:2px solid var(--line);border-radius:22px;padding:18px;background:var(--field);position:relative;overflow:hidden}
+.mode::after{content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,rgba(255,138,61,.25),transparent 70%);pointer-events:none}
+.mode h3{margin:0 0 6px}.mode p{font-size:15px;color:var(--mute);margin-bottom:12px}
+.skins{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.skin{width:64px;height:78px;padding:6px;border-radius:16px;display:grid;place-items:center;position:relative}
+.skin svg{width:30px;height:46px}
+.skin.sel{border-color:var(--hot);box-shadow:0 0 0 3px rgba(255,79,123,.25)}
+.skin.locked svg{opacity:.25;filter:grayscale(1)}
+.skin small{position:absolute;bottom:2px;left:0;right:0;font-size:10px;font-weight:800;text-align:center;color:var(--mute)}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
+.tier{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 12px;border-radius:12px;font-weight:800;font-size:14px;color:#fff}
+details{margin-top:10px;border-top:2px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:800;min-height:36px;display:flex;align-items:center}
+.achs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:10px}
+.ach{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--field);border:2px solid var(--line);font-size:14px}
+.ach i{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--line);flex:none;font-weight:900}
+.ach.got i{background:linear-gradient(135deg,#ffd23f,var(--hot2));color:#fff}
+.ach b{display:block}.ach span{color:var(--mute)}
+/* play */
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;font-weight:800;color:var(--mute)}
+.dots{display:flex;gap:6px}.dots i{width:14px;height:14px;border-radius:50%;background:var(--line);transition:.3s}.dots i.done{background:var(--hot)}.dots i.now{background:var(--hot2);box-shadow:0 0 0 4px rgba(255,138,61,.3);transform:scale(1.15)}
+.dots i.dbl{background:linear-gradient(135deg,#ffd23f,var(--hot))}
+.banner{display:none;margin:8px 0 0;padding:8px 14px;border-radius:12px;background:linear-gradient(90deg,#ffd23f,var(--hot2));color:#2a1600;font:800 14px Unbounded,sans-serif;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{transform:scale(1.02);box-shadow:0 0 22px rgba(255,210,63,.6)}}
+.prompt{font:900 clamp(30px,5vw,50px)/1.06 Unbounded,sans-serif;margin:14px 0 18px;text-wrap:balance}
+.prompt.in{animation:zoom .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes zoom{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+.timer{height:14px;border-radius:99px;background:var(--field);overflow:hidden;margin-bottom:18px;border:1px solid var(--line)}
+.timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--ok),#9be15d,#ffd23f);transform-origin:left}
+.timer.low i{background:linear-gradient(90deg,var(--bad),var(--hot2))}.timer.low{animation:pulse .5s infinite alternate}
+.secs{font:900 26px Unbounded,sans-serif;color:var(--ink);min-width:2ch;text-align:right}
+.secs.low{color:var(--bad)}
+.ans{display:flex;gap:10px;flex-wrap:wrap}.ans input{flex:1 1 220px}
+.msg{min-height:26px;margin-top:10px;font-weight:800}.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+.locks{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.locks span{padding:4px 12px;border-radius:99px;font-size:13px;font-weight:800;border:2px solid var(--line);color:var(--mute);transition:.25s}
+.locks span.in{color:#fff;border-color:transparent;transform:scale(1.05)}
+/* reveal */
+.rvprompt{color:var(--mute);font-weight:800;margin:0 0 4px}
+.rvans{font-size:clamp(28px,5vw,44px)}
+.badge{display:inline-flex;align-items:center;gap:10px;padding:10px 20px;border-radius:999px;color:#fff;font:800 19px Unbounded,sans-serif;margin:4px 0 8px;background:#7a8099;min-width:200px;justify-content:center}
+.badge.land{animation:land .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes land{from{transform:scale(1.5)}to{transform:none}}
+.badge.t5{box-shadow:0 0 30px rgba(255,79,123,.8);animation:land .5s cubic-bezier(.2,1.6,.4,1),glow 1s .5s infinite alternate}
+@keyframes glow{to{box-shadow:0 0 50px rgba(255,210,63,.9)}}
+.big{font:900 clamp(48px,9vw,84px)/1 Unbounded,sans-serif;margin:6px 0 8px}
+.bon{display:flex;flex-wrap:wrap;gap:6px;min-height:30px}
+.bon span{padding:4px 12px;border-radius:99px;font-weight:800;font-size:14px;background:var(--field);border:2px solid var(--line);animation:zoom .35s backwards}
+.bon .q{background:#fff3c4;color:#6b4b00;border-color:#ffd23f}.bon .s{background:#ffe1d1;color:#8a2b00;border-color:var(--hot2)}.bon .d{background:linear-gradient(90deg,#ffd23f,var(--hot2));color:#2a1600;border-color:transparent}.bon .e{background:#e6e8f0;color:#4a5068}
+.hint{background:var(--field);border-radius:16px;padding:12px 16px;margin:14px 0;font-size:15px}
+.fade{animation:fadeup .5s backwards}
+@keyframes fadeup{from{opacity:0;transform:translateY(8px)}}
+table{width:100%;border-collapse:collapse;margin:10px 0 6px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);font-size:15px}
+th{font-size:13px;color:var(--mute)}td.n,th.n{text-align:right;white-space:nowrap}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;color:#fff;font-size:12px;font-weight:800;white-space:nowrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.you{font-weight:900}
+.code{font:900 clamp(44px,10vw,72px)/1 Unbounded,sans-serif;letter-spacing:8px;margin:6px 0 12px}
+.players{list-style:none;padding:0;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px}
+.players li{background:var(--field);border:2px solid var(--line);border-radius:99px;padding:4px 14px 4px 6px;font-weight:800;display:flex;align-items:center;gap:6px;animation:zoom .35s}
+.players li svg{width:18px;height:28px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{min-height:40px;padding:0 16px}.seg button.on{border-color:var(--hot);color:var(--hot)}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:10px;margin:16px 0 10px;text-align:center}
+.pod{border-radius:16px 16px 6px 6px;color:#fff;padding:10px 6px;font-weight:900}
+.pod svg{width:34px;height:52px;display:block;margin:0 auto 4px}
+.nm{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .sc{font:800 16px Unbounded,sans-serif}
+.winner{font:900 clamp(28px,5vw,44px)/1.1 Unbounded,sans-serif;margin:4px 0 6px}
+.history{display:grid;gap:6px;margin:12px 0}
+.history div{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:var(--field);font-size:15px;animation:fadeup .4s backwards}
+.history span:first-child{color:var(--mute)}
+.reactbar{display:none;gap:6px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:2px solid var(--line)}
+.reactbar button{min-height:44px;padding:0 12px;font-size:22px}
+#floaters{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.floater{position:absolute;bottom:-60px;font-size:44px;animation:floatup 2.8s ease-out forwards;text-align:center}
+.floater small{display:block;font:800 12px "Nunito Sans";color:#fff;border-radius:8px;padding:0 6px}
+@keyframes floatup{to{transform:translateY(-75vh) rotate(var(--r));opacity:0}}
+#cd{position:fixed;inset:0;z-index:70;display:none;place-items:center;pointer-events:none;background:radial-gradient(circle,rgba(0,0,0,.25),transparent 70%)}
+#cd span{font:900 clamp(90px,22vw,220px)/1 Unbounded,sans-serif;color:#fff;text-shadow:0 0 40px rgba(255,138,61,.9),0 6px 0 rgba(0,0,0,.2);animation:cdpop .8s cubic-bezier(.2,1.4,.4,1) forwards}
+#cd span.lift{font-size:clamp(46px,12vw,130px);color:#ffd23f}
+@keyframes cdpop{0%{transform:scale(2.2);opacity:0}30%{transform:scale(1);opacity:1}100%{transform:scale(.8);opacity:0}}
+#toasts{position:fixed;right:16px;bottom:16px;z-index:80;display:grid;gap:8px;max-width:min(340px,90vw)}
+.toast{background:#14182b;color:#fff;border-radius:16px;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;animation:toast 4.5s forwards;border:2px solid #ffd23f}
+.toast i{font-style:normal;font-size:24px}
+.toast b{display:block;font:800 14px Unbounded,sans-serif;color:#ffd23f}
+@keyframes toast{0%{transform:translateX(120%)}8%,88%{transform:none}100%{transform:translateX(120%);opacity:0}}
+@media(max-width:720px){
+ .wrap{grid-template-columns:1fr;gap:12px}
+ .alti{position:relative;top:0;height:136px}
+ .alti .scale{inset:8px 14px}
+ .mark{top:0!important;bottom:0;border-top:0;border-left:1px dashed rgba(255,255,255,.5);right:auto;padding:0 0 0 4px;font-size:11px}
+ .mark span{display:none}.mark b{font-size:10px}.mark.minor b{display:none}.goal{display:none}
+ .racer{width:24px;height:36px;transform:translateX(-50%) rotate(90deg)}
+ .racer b{top:auto;bottom:-14px;transform:translateX(-50%) rotate(-90deg);left:50%}
+ .alti .km{left:auto;right:10px;bottom:8px;font-size:15px;text-align:right;background:rgba(0,0,0,.22);padding:3px 10px;border-radius:10px}.alti .km small{display:inline;margin-left:6px}
+ .logo{font-size:26px}
+}
+.mark i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.goal{position:absolute;top:2px;right:4px;font-size:0;pointer-events:none;filter:drop-shadow(0 0 6px rgba(232,201,138,.6))}
+.goal svg{width:40px;height:22px;display:block}
+.newtag{display:none;padding:4px 12px;border-radius:99px;background:linear-gradient(90deg,#2fbf71,#14b8a6);color:#fff;font:800 12px Unbounded,sans-serif;margin-top:8px;animation:pulse 1s infinite alternate}
+.newbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 14px;font-weight:800;font-size:14px}
+.newbar span{padding:4px 12px;border-radius:99px;background:#dcfce7;color:#14532d}
+.auto{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:99px;background:#e0f2fe;color:#075985;font:800 13px "Nunito Sans",sans-serif;vertical-align:middle}
+.mission{height:10px;border-radius:99px;background:var(--field);border:1px solid var(--line);overflow:hidden;margin:6px 0 2px}
+.mission i{display:block;height:100%;background:linear-gradient(90deg,#3d97e0,#8a54e8,#e8c98a)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas class="layer" id="sky" aria-hidden="true"></canvas>
+<canvas class="layer" id="fx" aria-hidden="true"></canvas>
+<div id="floaters" aria-hidden="true"></div>
+<div id="cd" aria-live="assertive"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<div class="wrap" id="wrap">
+ <header>
+  <div class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#fff"/><circle cx="20" cy="20" r="11" fill="none" stroke="#ff4f7b" stroke-width="3"/><circle cx="31" cy="8" r="5" fill="#ff8a3d"/></svg>Outlier</div>
+  <div class="hdr"><span class="chip" id="bestchip">Best 0 km</span><button class="iconbtn" id="b-mute" aria-pressed="false">Sound on</button></div>
+ </header>
+
+ <aside class="alti" aria-label="Altitude">
+  <div class="scale" id="scale"></div>
+  <div class="goal" aria-hidden="true"><svg viewBox="0 0 56 30"><ellipse cx="28" cy="16" rx="26" ry="6" fill="none" stroke="#e8c98a" stroke-width="3" opacity=".9"/><circle cx="28" cy="15" r="11" fill="#e8c98a"/><path d="M17 13h22M18 18h20" stroke="#c9a463" stroke-width="2"/><path d="M2 16a26 6 0 0 0 52 0" fill="none" stroke="#f3dfb0" stroke-width="3"/></svg>Saturn</div>
+  <div class="km"><span id="kmv">0</span> pts<small id="kmlabel">On the launch pad</small></div>
+ </aside>
+
+ <main class="card">
+  <!-- HOME -->
+  <section class="screen on" id="s-home">
+   <h1>Name it. <span class="grad">The rarer, the higher.</span></h1>
+   <p>Your mission: <b>reach Saturn</b>. Seven prompts, 25 seconds each. Common answers barely get you off the pad. Answers nobody else thinks of fling you past the Moon, Mars and Jupiter. Saturn is 500 points away.</p>
+   <div class="stats" id="stats"></div>
+   <div class="newbar" id="newbar"></div>
+   <label for="name">Pilot name</label>
+   <input id="name" maxlength="16" placeholder="e.g. Sam" autocomplete="nickname">
+   <label style="margin-top:14px">Your rocket</label>
+   <div class="skins" id="skins"></div>
+   <div class="modes">
+    <div class="mode"><h3>Solo flight</h3><p>Seven random prompts from <span id="catcount">lots of</span> categories. Can you make it to Saturn?</p><button class="go" id="b-solo">Launch solo</button></div>
+    <div class="mode"><h3>Host online</h3><p>Get a room code and race your friends live. Most km after 7 rounds wins.</p><button class="go" id="b-host">Create room</button></div>
+    <div class="mode"><h3>Join online</h3><p>Got a code from a friend? Enter it here.</p>
+     <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="joincode" maxlength="4" placeholder="CODE" style="text-transform:uppercase;letter-spacing:4px;flex:1 1 100px" aria-label="Room code"><button id="b-join">Join</button></div></div>
+   </div>
+   <div class="msg bad" id="homeerr"></div>
+   <details><summary>How scoring works</summary>
+    <p class="mute" style="margin-top:8px">Every valid answer lands in a rarity tier. Unknown answers don't count, so keep trying until the clock runs out. <b>Autocorrect</b> fixes small typos and shows you what it changed; if you're close but not close enough, you'll be told to check your spelling.</p>
+    <div class="tiers" id="tierlist"></div>
+    <p style="margin-top:12px"><b>Quick draw:</b> answer in the first 40% of the timer for +25%.<br><b>Hot streak:</b> back-to-back answers at Jetstream or higher add +5, +10, up to +20.<br><b>Double fuel:</b> the final round counts twice.<br><b>Echo (online):</b> if players share an answer, they each get half the base points.</p>
+   </details>
+   <details><summary id="achsum">Achievements</summary><div class="achs" id="achs"></div></details>
+  </section>
+
+  <!-- LOBBY -->
+  <section class="screen" id="s-lobby">
+   <h2 id="lobbytitle">Room ready</h2>
+   <div id="lobbyhost">
+    <p class="mute">Share this code. Friends open Outlier, pick “Join online” and type it in.</p>
+    <div class="code grad" id="roomcode">----</div>
+    <div class="btns" style="margin-top:0"><button id="b-copy">Copy code</button></div>
+    <label style="margin-top:16px">Time per prompt</label>
+    <div class="seg" id="timeseg"><button data-ms="15000">15s blitz</button><button data-ms="25000" class="on">25s classic</button><button data-ms="40000">40s chill</button></div>
+   </div>
+   <p class="mute" id="lobbywait" style="display:none">You're on the pad. Waiting for the host to launch…</p>
+   <h3 style="margin:18px 0 4px">Crew</h3>
+   <ul class="players" id="plist"></ul>
+   <div class="btns"><button class="go" id="b-start">Launch game</button><button id="b-leave">Leave</button></div>
+   <div class="msg" id="lobbymsg"></div>
+  </section>
+
+  <!-- PLAY -->
+  <section class="screen" id="s-play">
+   <div class="top"><span id="rlabel">Round 1 of 7</span><div class="dots" id="dots"></div><span class="secs" id="secs">25</span></div>
+   <div class="banner" id="dblbanner">Final round · Double fuel</div>
+   <span class="newtag" id="newtag">New today</span>
+   <div class="prompt" id="prompt">Name a fruit</div>
+   <div class="timer" id="timer"><i id="tbar"></i></div>
+   <form class="ans" id="ansform" autocomplete="off">
+    <input id="ans" placeholder="Type an answer, press Enter" aria-label="Your answer" maxlength="60" autocapitalize="off" spellcheck="false">
+    <button class="go" id="b-send">Lock in</button>
+   </form>
+   <div class="msg" id="pmsg"></div>
+   <div class="locks" id="locks"></div>
+  </section>
+
+  <!-- REVEAL -->
+  <section class="screen" id="s-reveal">
+   <div class="top"><span id="rvlabel">Round 1 of 7</span><span id="rvnext"></span></div>
+   <div id="rvbody"></div>
+   <div class="btns"><button class="go" id="b-next">Next prompt</button></div>
+  </section>
+
+  <!-- FINAL -->
+  <section class="screen" id="s-final">
+   <div id="fbody"></div>
+   <div class="btns"><button class="go" id="b-again">Play again</button><button id="b-share">Copy result</button><button id="b-home">Home</button></div>
+   <div class="msg ok" id="fmsg"></div>
+  </section>
+
+  <div class="reactbar" id="reactbar"></div>
+ </main>
+</div>
+
+<script>/*PEERJS*/</script>
+<script>/*DATA*/</script>
+<script>/*DAILYINLINE*/</script>
+<script src="daily.js"></script>
+<script>/*MAIN*/</script>
+</body>
+</html>

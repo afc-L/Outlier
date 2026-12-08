@@ -86,3 +86,40 @@ Object.assign(window.OUTLIER_EXTRA, {
 "zamrock,ethio-jazz,tishoumaren|desert blues,wassoulou,griot music,mande music,morna capeverdiana,tsapiky,salegy,maloya,sega,seggae,zouk love,kompa|konpa,rara,mizik rasin,twoubadou,gwo ka,bèlè,biguine,cadence-lypso,bouyon,jing ping,chutney,chutney soca,parang,steelpan music,kaiso,rapso,spouge,ringbang,tuk,mento jamaican,ska jazz,two-tone,third wave ska,ska punk,skacore,reggae fusion,roots reggae,dub poetry,toasting,digital dancehall,riddim dancehall,bashment,reggaeton antiguo,underground puertorriqueño,neoperreo,guaracha electronica,aleteo,tribal guarachero,3ball,cumbia digital,electro cumbia,nu-cumbia,cumbia psicodelica,peruvian chicha,technocumbia,cumbia santafesina,cuarteto cordobés,guarania,polca paraguaya,música criolla,vals peruano,festejo afroperuano,landó,tondero,marinera norteña,saya caporal,morenada,diablada music,taquirari,carnavalito bolivian,bailecito,cueca chilena,cueca brava,tonada,canto a lo poeta,nueva canción chilena,rock chileno,new chilean cumbia,rock nacional,rock en español,rock urbano,rock mexicano,rupestre,música norteña,duranguense,tamborazo,tierra caliente,chilena guerrerense,son huasteco,son istmeño,trova yucateca,canto cardenche,pirekua"
 ]
 });
+Object.assign(window.OUTLIER_EXTRA, {
+"Name a citrus fruit": [
+"",
+"persian lime|tahiti lime|bearss lime,ruby red grapefruit,honey tangerine|murcott,cuties,halos,pink lemon|variegated pink lemon,eureka lemon,lisbon lemon",
+"sweet lime|limetta|mosambi,hamlin orange,jaffa orange|shamouti,moro orange,tarocco orange,washington navel,pixie tangerine,dancy tangerine,ponkan,temple orange,ortanique,star ruby,rio red,marsh grapefruit,duncan grapefruit,melogold,honey pomelo,chandler pomelo,nagami kumquat,meiwa kumquat,ponderosa lemon,rough lemon",
+"sorrento lemon,amalfi lemon|sfusato amalfitano,femminello,sanguinello,lane late,pineapple orange,gold nugget mandarin,tango mandarin,kishu mandarin,page mandarin,fairchild tangerine,fremont mandarin,clementine nules,marisol clementine,kinnow,nagpur orange|nagpur santra,flame grapefruit,marumi kumquat,trifoliate orange|hardy orange,tangor,citrange,citrumelo,orangelo|chironja,mandarinquat,lemonade fruit",
+"galgal|hill lemon,kaghzi lime,gajanimma,cleopatra mandarin,sunki mandarin,volkamer lemon,palestinian sweet lime",
+""],
+"Name a chili pepper": [
+"",
+"red chili,green chili,pimento|pimiento,long hot|italian long hot,calabrian chili,new mexico chile,big jim,cayenne long,thai dragon",
+"puya,chilaca,mirasol,chile de agua,piquillo,nora|ñora,guindilla,jimmy nardello,corno di toro,red savina,caribbean red,jamaican hot,trinidad scorpion,butch t scorpion,7 pot primo,black pearl,siling labuyo,siling haba,cheongyang pepper,korean green chili,tien tsin|tianjin chili,takanotsume,fushimi pepper,manganji",
+"sandia chile,pueblo chile,chimayo chile,onza,chilcostle,lipstick pepper,gypsy pepper,carmen pepper,mad hatter pepper,numex twilight,apocalypse scorpion,cabe rawit,jwala chili,byadgi chili,guntur chili,kanthari,dalle khursani,yatsufusa,aji cereza,criolla sella,cumari,murupi,purple jalapeno,early jalapeno",
+"chile negro",
+""],
+"Name a yoga pose": [
+"",
+"upward plank|reverse plank|purvottanasana,dolphin pose,tabletop pose|table top,wind-relieving pose|pawanmuktasana|knees to chest,lion pose|simhasana,upward salute|urdhva hastasana,standing split,bird of paradise,airplane pose,tiger pose,rabbit pose|sasangasana",
+"noose pose|pasasana,sage pose|marichyasana,heron pose|krounchasana,extended hand-to-big-toe|utthita hasta padangusthasana,reclining hand-to-big-toe|supta padangusthasana,half frog,reclined hero|supta virasana,fallen angel,grasshopper pose,baby crow,shoulder-pressing pose|bhujapidasana,elephant's trunk pose|eka hasta bhujasana,ear pressure pose|karnapidasana,yogic sleep pose|yoga nidrasana,standing half forward bend|ardha uttanasana,wide-angle seated forward bend|upavistha konasana",
+"revolved head-to-knee|parivrtta janu sirsasana,revolved side angle,revolved half moon,bound side angle,side-reclining leg lift|anantasana,visvamitrasana,koundinyasana,pendant pose|lolasana,scale pose|tolasana,embryo pose,sundial pose,chin stand,one-legged wheel,half camel,supported bridge,reverse tabletop,toe stand",
+"wounded peacock,flying lizard,dragonfly pose,eka pada koundinyasana,eka pada galavasana",
+""],
+"Name a coffee drink": [
+"",
+"long black,latte macchiato,iced mocha,iced cappuccino,espresso martini,mochaccino,half caff,skinny latte,pumpkin cream cold brew,vanilla sweet cream cold brew,gingerbread latte,eggnog latte,toasted white mocha,chestnut praline latte,sugar cookie latte",
+"short black,magic,babyccino,freddo espresso,freddo cappuccino,espresso tonic,mexican mocha,cafe miel,iced caramel macchiato,cold foam cold brew,maple latte,dirty matcha,triple shot,quad shot,cafe crema,cafezinho,pingado",
+"dutch coffee|kyoto-style cold drip,siphon coffee,aeropress,chemex,cowboy coffee,qishr|yemeni coffee,pharisäer|pharisaer,rüdesheimer kaffee|rudesheimer kaffee,espresso romano,coffee soda,kaffeost,kopi joss,black tie",
+"",
+""],
+"Name a medieval weapon": [
+"",
+"greatsword,bastard sword|hand-and-a-half sword,viking sword,buckler,kite shield,heater shield,pavise,war club,boar spear,dart,kukri,kris|keris",
+"cinquedea,baselard,bollock dagger|ballock dagger,quillon dagger,ear dagger,parrying dagger|main gauche,ulfberht,side sword,lochaber axe,sparth axe,jedwart stave,ahlspiess,awl pike,winged spear,corseque,brandistock,half-pike,flanged mace,shestopyor,pernach,staff sling,targe,mantlet,springald,couillard",
+"plumbata|martiobarbulus,angon,fire lance,ribauldequin,serpentine cannon,veuglaire,falconet,tabar,shotel,takoba,kaskara,pata,katar,urumi,khanda,parang,klewang,golok,dha,zhanmadao,hook sword|hu tou gou,meteor hammer,rope dart,monk's spade,jitte,tessen",
+"",
+""]
+});

@@ -90,10 +90,10 @@ function match(c,text){
  return {e:null,near:!!best&&k.length>=4&&bd<=M&&bd/k.length<=.34};
 }
 function pickCats(){
- const fresh=CATS.filter(isNew).sort(()=>Math.random()-.5).slice(0,2);
- const rest=CATS.filter(c=>!fresh.includes(c));
- for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
- return [...fresh,...rest].slice(0,ROUNDS).sort(()=>Math.random()-.5);
+ // every category has the same chance, new or old
+ const all=CATS.slice();
+ for(let i=all.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[all[i],all[j]]=[all[j],all[i]]}
+ return all.slice(0,ROUNDS);
 }
 function hint(c){if(!c)return '';const com=c.list.filter(e=>e.t===0),rare=c.list.filter(e=>e.t>=4);
  return `Most people say <b>${esc(pick(com).d)}</b>${rare.length?` · Gas-giant level: <b>${esc(pick(rare).d)}</b>`:''}`}
